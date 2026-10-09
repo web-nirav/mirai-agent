@@ -2,14 +2,16 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Square } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { MarkdownMessage } from "./markdown-message";
 
 export function Chat() {
   const [input, setInput] = useState("");
+  const bottomRef = useRef<HTMLDivElement>(null);
 
   const { messages, sendMessage, status, stop } = useChat({
     transport: new DefaultChatTransport({
@@ -17,8 +19,40 @@ export function Chat() {
     }),
   });
 
-  const isLoading =
-    status === "submitted" || status === "streaming";
+  const isLoading = status === "submitted" || status === "streaming";
+
+  /*
+   * Determine whether the assistant has started producing actual text.
+   */
+  const lastMessage = messages[messages.length - 1];
+
+  const hasAssistantText =
+    lastMessage?.role === "assistant" &&
+    lastMessage.parts.some(
+      (part) =>
+        part.type === "text" &&
+        part.text.trim().length > 0,
+    );
+
+  /*
+   * Keep the thinking indicator visible while we're waiting for the first streamed token.
+   */
+  const showThinking =
+    status === "submitted" ||
+    (status === "streaming" && !hasAssistantText);
+
+    /*
+   * Keep the latest message visible during:
+   * - user submission
+   * - assistant streaming
+   * - new messages
+   */
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({
+      behavior: status === "streaming" ? "auto" : "smooth",
+      block: "end",
+    });
+  }, [messages, status]);
 
   const handleSubmit = async (
     event: React.FormEvent<HTMLFormElement>,
@@ -73,16 +107,17 @@ export function Chat() {
                   <div
                     className={
                       message.role === "user"
-                        ? "max-w-[80%] rounded-2xl bg-primary px-4 py-3 text-sm text-primary-foreground"
+                        ? "max-w-[80%] rounded-2xl bg-muted px-4 py-3 text-foreground"
                         : "max-w-[80%] text-sm leading-7"
                     }
                   >
                     {message.parts.map((part, index) => {
                       if (part.type === "text") {
                         return (
-                          <div key={index} className="whitespace-pre-wrap">
-                            {part.text}
-                          </div>
+                          <MarkdownMessage
+                            key={index}
+                            content={part.text}
+                          />
                         );
                       }
 
@@ -92,9 +127,10 @@ export function Chat() {
                 </div>
               ))}
 
-              {status === "submitted" && (
-                <ThinkingIndicator />
-              )}
+                {showThinking && (<ThinkingIndicator />)}
+
+              {/* Scroll target */}
+              <div ref={bottomRef} />
             </div>
           )}
         </div>
