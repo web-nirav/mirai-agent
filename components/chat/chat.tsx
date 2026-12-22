@@ -3,19 +3,25 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Square } from "lucide-react";
+import { Paperclip, ArrowUp, Square } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { MarkdownMessage } from "./markdown-message";
+import { FileAttachment } from "./file-attachment";
 
 export function Chat() {
   const [input, setInput] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
 
+  const [files, setFiles] = useState<File[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  
+  const [mode, setMode] = useState<"chat" | "structured">("chat");
+
   const { messages, sendMessage, status, stop } = useChat({
     transport: new DefaultChatTransport({
-      api: "/api/chat",
+      api: mode === "structured" ? "/api/structured" : "/api/chat",
     }),
   });
 
@@ -66,10 +72,32 @@ export function Chat() {
     }
 
     setInput("");
+    setFiles([]);
 
     await sendMessage({
       text,
+      files,
     });
+  };
+
+  const MAX_FILES = 5;
+  const MAX_FILE_SIZE = 10 * 1024 * 1024;
+
+  const handleFileChange = ( event: React.ChangeEvent<HTMLInputElement>, ) => {
+    const selectedFiles = Array.from(
+      event.target.files ?? [],
+    );
+
+    const validFiles = selectedFiles.filter(
+      (file) => file.size <= MAX_FILE_SIZE,
+    );
+
+    setFiles((current) => [
+      ...current,
+      ...validFiles,
+    ].slice(0, MAX_FILES));
+
+    event.target.value = "";
   };
 
   return (
@@ -143,11 +171,44 @@ export function Chat() {
           className="mx-auto w-full max-w-3xl"
         >
           <div className="relative rounded-2xl border bg-muted/30 shadow-sm focus-within:ring-1 focus-within:ring-ring">
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              className="hidden"
+              onChange={handleFileChange}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="absolute bottom-2 left-2"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isLoading}
+              aria-label="Attach files"
+            >
+              <Paperclip className="size-4" />
+            </Button>
+            {files.length > 0 && (
+              <div className="grid gap-2 p-3 sm:grid-cols-2">
+                {files.map((file, index) => (
+                  <FileAttachment
+                    key={`${file.name}-${file.lastModified}-${index}`}
+                    file={file}
+                    onRemove={() =>
+                      setFiles((current) =>
+                        current.filter((_, i) => i !== index),
+                      )
+                    }
+                  />
+                ))}
+              </div>
+            )}
             <Textarea
               value={input}
               onChange={(event) => setInput(event.target.value)}
               placeholder="Message AI Workspace..."
-              className="min-h-[60px] resize-none border-0 bg-transparent px-4 py-4 pr-14 shadow-none focus-visible:ring-0"
+              className="min-h-[60px] resize-none border-0 bg-transparent px-12 py-4 pr-14 shadow-none focus-visible:ring-0"
               disabled={isLoading}
               onKeyDown={(event) => {
                 if (

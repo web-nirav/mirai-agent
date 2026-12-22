@@ -4,7 +4,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeHighlight from "rehype-highlight";
 
-import "highlight.js/styles/github-dark.css"; // TODO: missing file find out what to do with this import
+// import "highlight.js/styles/github-dark.css"; // TODO: missing file find out what to do with this import
 
 type MarkdownMessageProps = {
   content: string;
